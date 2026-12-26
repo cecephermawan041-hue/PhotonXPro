@@ -1,29 +1,107 @@
 package com.photonxpro.camera
 
-import android.app.Activity
-import android.os.Bundle
 import android.Manifest
+import android.app.Activity
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.os.Bundle
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
-import android.widget.TextView
-import android.widget.LinearLayout
 import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.TextView
 
 class MainActivity : Activity() {
 
-    private lateinit var layout: LinearLayout
     private lateinit var info: TextView
+    private lateinit var layout: LinearLayout
+    private lateinit var cameraArea: LinearLayout
     private var preview: CameraPreview? = null
+
+    private fun dp(value: Int): Int =
+        (value * resources.displayMetrics.density).toInt()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        createScreen()
+        window.statusBarColor = Color.rgb(8, 11, 16)
+        window.navigationBarColor = Color.rgb(8, 11, 16)
+
+        layout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.rgb(8, 11, 16))
+        }
+
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(16), dp(20), dp(14))
+        }
+
+        val title = TextView(this).apply {
+            text = "PHOTON X PRO"
+            textSize = 23f
+            setTextColor(Color.WHITE)
+            setTypeface(null, android.graphics.Typeface.BOLD)
+        }
+
+        info = TextView(this).apply {
+            text = "PRO CAMERA • VERSION 2.0"
+            textSize = 11f
+            setTextColor(Color.rgb(0, 229, 255))
+            setPadding(0, dp(5), 0, 0)
+        }
+
+        header.addView(title)
+        header.addView(info)
+        layout.addView(header)
+
+        cameraArea = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.BLACK)
+        }
+
+        layout.addView(
+            cameraArea,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                0,
+                1f
+            )
+        )
+
+        val controls = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(dp(10), dp(14), dp(10), dp(24))
+        }
+
+        controls.addView(makeButton("FOTO") {
+            preview?.takePhoto()
+        })
+
+        controls.addView(makeButton("FLASH") {
+            info.text = "FLASH: PENGATURAN KAMERA"
+        })
+
+        controls.addView(makeButton("GALERI") {
+            val intent = android.content.Intent(
+                android.content.Intent.ACTION_VIEW
+            ).apply {
+                type = "image/*"
+                data = android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+            }
+            try {
+                startActivity(intent)
+            } catch (_: Exception) {
+                info.text = "GALERI TIDAK TERSEDIA"
+            }
+        })
+
+        layout.addView(controls)
+        setContentView(layout)
 
         if (checkSelfPermission(Manifest.permission.CAMERA) ==
-            PackageManager.PERMISSION_GRANTED
-        ) {
+            PackageManager.PERMISSION_GRANTED) {
             showCamera()
         } else {
             requestPermissions(
@@ -33,50 +111,23 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun createScreen() {
-        layout = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.BLACK)
-        }
-
-        val title = TextView(this).apply {
-            text = "PHOTON X PRO"
-            textSize = 23f
-            setTextColor(Color.CYAN)
-            gravity = Gravity.CENTER
-            setPadding(10, 12, 10, 12)
-        }
-
-        info = TextView(this).apply {
-            text = "Menyiapkan kamera..."
-            textSize = 14f
+    private fun makeButton(label: String, action: () -> Unit): Button {
+        return Button(this).apply {
+            text = label
+            textSize = 11f
             setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
-            setPadding(8, 8, 8, 8)
-        }
+            setBackgroundColor(Color.rgb(0, 131, 151))
+            isAllCaps = false
+            setOnClickListener { action() }
 
-        val shutter = Button(this).apply {
-            text = "●  AMBIL FOTO"
-            textSize = 18f
-            setOnClickListener {
-                preview?.takePhoto()
-                    ?: run {
-                        info.text = "Kamera belum siap"
-                    }
+            layoutParams = LinearLayout.LayoutParams(
+                0,
+                dp(52),
+                1f
+            ).apply {
+                setMargins(dp(4), 0, dp(4), 0)
             }
         }
-
-        layout.addView(title)
-        layout.addView(info)
-        layout.addView(
-            shutter,
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            )
-        )
-
-        setContentView(layout)
     }
 
     private fun showCamera() {
@@ -84,28 +135,22 @@ class MainActivity : Activity() {
 
         try {
             val cameraPreview = CameraPreview(this)
-
+            preview = cameraPreview
             cameraPreview.onStatus = { message ->
-                runOnUiThread {
-                    info.text = message
-                }
+                runOnUiThread { info.text = message }
             }
 
-            preview = cameraPreview
-
-            layout.addView(
+            cameraArea.addView(
                 cameraPreview,
-                1,
                 LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
-                    0,
-                    1f
+                    ViewGroup.LayoutParams.MATCH_PARENT
                 )
             )
 
-            info.text = "Kamera sedang dibuka..."
+            info.text = "CAMERA • OPENING..."
         } catch (e: Exception) {
-            info.text = "Kamera gagal dibuka: ${e.message}"
+            info.text = "CAMERA ERROR: ${e.message}"
         }
     }
 
@@ -122,12 +167,16 @@ class MainActivity : Activity() {
 
         if (requestCode == 100) {
             if (grantResults.isNotEmpty() &&
-                grantResults[0] == PackageManager.PERMISSION_GRANTED
-            ) {
+                grantResults[0] == PackageManager.PERMISSION_GRANTED) {
                 showCamera()
             } else {
-                info.text = "Izin kamera belum diberikan."
+                info.text = "IZIN KAMERA BELUM DIBERIKAN"
             }
         }
+    }
+
+    override fun onDestroy() {
+        preview = null
+        super.onDestroy()
     }
 }
